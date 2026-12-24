@@ -1,0 +1,4 @@
+const V='solitaer-1',F=["./", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "img/010.webp", "img/011.webp", "img/012.webp", "img/110.webp", "img/111.webp", "img/112.webp", "img/210.webp", "img/211.webp", "img/212.webp", "img/310.webp", "img/311.webp", "img/312.webp", "img/back.webp", "img/felt.png"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();e.waitUntil(caches.open(V).then(x=>x.put(e.request,c)))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
