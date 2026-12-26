@@ -80,6 +80,15 @@ body.stuck-open #say{bottom:calc(188px + env(safe-area-inset-bottom,0px))}
 .stat strong{font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
 .stat em{font-style:normal;font-size:13px;opacity:.82}
 .stat.hit em{color:#ffe48a;opacity:1;font-weight:600}
+.top3{background:#0c3a1699;border:1.5px solid #4d8a56;border-radius:14px;padding:8px 10px;text-align:left;display:grid;gap:4px}
+.top3 h3{margin:0 0 2px;font-size:13px;font-weight:700;text-align:center;color:#d6ebd8;letter-spacing:.02em}
+.top3 ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.top3 li{display:flex;align-items:baseline;gap:5px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
+.top3 .rk{width:18px;font-weight:700;color:#9fc9a4;flex:none}
+.top3 li:first-child .rk{color:var(--coral)}
+.top3 strong{font-size:16px;color:var(--foam)}
+.top3 small{margin-left:auto;font-size:12px;opacity:.75}
+.top3 .nil{opacity:.45}
 @keyframes cardLift{from{translate:0 12px;opacity:.75}to{translate:0 0;opacity:1}}
 @keyframes tagPop{from{opacity:0;transform:scale(.85) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes spark{0%{opacity:0;transform:translateY(14px) scale(.5) rotate(0deg)}22%{opacity:1}100%{opacity:0;transform:translateY(-44px) scale(1.05) rotate(24deg)}}
@@ -185,9 +194,11 @@ function genKids(s,dn){const ch=[];
       const ns=clone(s);ns.f[u]--;ns.t[j].c.push(c);ch.push({s:ns,p:10})}}
   ch.sort((a,b)=>b.p-a.p);return ch}
 
-let G,first,hist=[],moves=0,wins=0,n=1,secs=0,today='',won1='',done=false,busy=false,L={},drag=null,sayT,dead='',stuckDim=false,chkGen=0,chkT,best={1:{t:null,m:null},3:{t:null,m:null}},lastRec=null;
+let G,first,hist=[],moves=0,wins=0,n=1,secs=0,today='',won1='',done=false,busy=false,L={},drag=null,sayT,dead='',stuckDim=false,chkGen=0,chkT,best={1:{t:null,m:null},3:{t:null,m:null}},top3={1:{t:[],m:[]},3:{t:[],m:[]}},lastRec=null;
 const fmtT=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
 const getBest=()=>{if(!best||typeof best!=='object')best={1:{t:null,m:null},3:{t:null,m:null}};if(!best[n])best[n]={t:null,m:null};return best[n]};
+const getTop=()=>{if(!top3||typeof top3!=='object')top3={1:{t:[],m:[]},3:{t:[],m:[]}};if(!top3[n])top3[n]={t:[],m:[]};return top3[n]};
+function addTop(t,m){const r=getTop(),e={t,m,d:iso()};r.t.push(e);r.t.sort((a,b)=>a.t-b.t||(a.m??9999)-(b.m??9999));r.t=r.t.slice(0,3);r.m.push(e);r.m.sort((a,b)=>a.m-b.m||(a.t??99999)-(b.t??99999));r.m=r.m.slice(0,3)}
 function showDead(st){const prev=dead;dead=st;if(!st)stuckDim=false;else if(prev!==st)stuckDim=false;
   const b=$('badge'),u=$('stuck');b.hidden=!st;u.hidden=!st||stuckDim;document.body.classList.toggle('stuck-open',!u.hidden);
   if(st)$('stuck-t').innerHTML=st==='stuck'?'<strong>Keine Züge mehr möglich</strong>Tippe hier für eine neue Runde.':'<strong>Spiel geht nicht mehr auf</strong>Tippe hier für eine neue Runde.'}
@@ -251,12 +262,12 @@ function render(){const flat=(c,x)=>els[c].style.boxShadow=x?'none':'';const fac
   $('pt').textContent='Punkte '+(G.p||0);$('mv').textContent='Züge '+moves;clock();$('undo').disabled=!hist.length;
   const f=!done&&G.t.every(p=>!p.d)&&(n===1||!G.s.length&&!G.w.length)&&!won(G);$('fin').hidden=!f;save();checkDead()}
 function save(){try{localStorage.setItem('solitaer',JSON.stringify(state()))}catch{}}
-const state=()=>({G,first,hist:hist.slice(-150),moves,wins,n,done,secs,today,won1,wahl,best});
+const state=()=>({G,first,hist:hist.slice(-150),moves,wins,n,done,secs,today,won1,wahl,best,top3});
 const clock=()=>$('tm').textContent=fmtT(secs);
 setInterval(()=>{if(G&&!done&&moves&&!document.hidden&&$('veil').hidden){secs++;clock();if(secs%5===0)save()}},1000);
 let sel=null,wahl=false,hold;function unlit(){sel=null;document.querySelectorAll('.lit,.sel,.ziel').forEach(e=>e.classList.remove('lit','sel','ziel'))}
 function say(t,ms=3500){const e=$('say');e.textContent=t;e.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>e.hidden=true,ms)}
-function go(m){const run=m.a==='w'?[last(G.w)]:m.a[0]==='t'?G.t[+m.a[1]].c.slice(-m.k):[];unlit();$('say').hidden=true;hist.push(clone(G));const ds=()=>G.t.reduce((a,p)=>a+p.d,0),d0=ds();if(!apply(G,m)){hist.pop();return}G.p=Math.max(0,(G.p||0)+(d0-ds())*5+(m.b==='f'?10:m.a==='w'?5:m.a[0]==='f'?-15:0));moves++;if(won(G)&&!done){done=true;wins++;if(today)won1=today;const b=getBest(),pt=b.t,pm=b.m,firstRec=pt===null&&pm===null,bt=pt===null||secs<pt,bm=pm===null||moves<pm;if(bt)b.t=secs;if(bm)b.m=moves;lastRec={bt,bm,pt,pm,first:firstRec};setTimeout(party,500)}render();run.forEach((c,i)=>els[c].style.zIndex=900+i);setTimeout(()=>run.forEach(c=>{if(!els[c].classList.contains('drag'))els[c].style.zIndex=els[c]._z}),320)}
+function go(m){const run=m.a==='w'?[last(G.w)]:m.a[0]==='t'?G.t[+m.a[1]].c.slice(-m.k):[];unlit();$('say').hidden=true;hist.push(clone(G));const ds=()=>G.t.reduce((a,p)=>a+p.d,0),d0=ds();if(!apply(G,m)){hist.pop();return}G.p=Math.max(0,(G.p||0)+(d0-ds())*5+(m.b==='f'?10:m.a==='w'?5:m.a[0]==='f'?-15:0));moves++;if(won(G)&&!done){done=true;wins++;if(today)won1=today;const b=getBest(),pt=b.t,pm=b.m,firstRec=pt===null&&pm===null,bt=pt===null||secs<pt,bm=pm===null||moves<pm;if(bt)b.t=secs;if(bm)b.m=moves;addTop(secs,moves);lastRec={bt,bm,pt,pm,first:firstRec};setTimeout(party,500)}render();run.forEach((c,i)=>els[c].style.zIndex=900+i);setTimeout(()=>run.forEach(c=>{if(!els[c].classList.contains('drag'))els[c].style.zIndex=els[c]._z}),320)}
 function legal(w,b){ // Karte(n) w auf Ziel b
   const c=w.c;if(b==='f')return w.k===1&&w.a[0]!=='f'&&G.f[su(c)]===rk(c);
   return w.a!=='t'+b&&fits(c,G.t[b])}
@@ -311,7 +322,7 @@ function start(day){close();unlit();today=day===true?iso():'';if(today){let a=0;
 $('new').onclick=()=>{if(busy)return;if(done||moves<3&&!dead)return start();const msg=dead==='stuck'?'In diesem Spiel sind keine Züge mehr möglich.':dead==='unwinnable'?'Dieses Spiel geht leider nicht mehr auf.':'Das jetzige Spiel ist dann weg.';box(`<h2>Neue Runde?</h2><p>${msg}</p><button id="ja" class="go">Ja, neu mischen</button><button id="gl">Gleiche Karten von vorn</button><button id="no">Weiterspielen</button>`,{ja:()=>start(),gl(){close();G=clone(first);hist=[];moves=secs=0;done=false;showDead('');render()},no(){close();if(dead){stuckDim=true;$('stuck').hidden=true;document.body.classList.remove('stuck-open')}}})};
 $('stuck').onclick=ev=>{if(ev.target.closest('#stuck-x')){stuckDim=true;$('stuck').hidden=true;document.body.classList.remove('stuck-open');return}$('new').click()};
 $('day').onclick=()=>{if(busy)return;box(`<h2>Tägliche Runde</h2><p>${won1===iso()?'Die Runde von heute hast du schon gewonnen. Morgen gibt es eine neue.':'Jeden Tag gibt es eine besondere Runde. Das jetzige Spiel ist dann weg.'}</p><button id="ja" class="go">${won1===iso()?'Noch einmal spielen':'Runde von heute spielen'}</button><button id="no">Weiterspielen</button>`,{ja:()=>start(true),no:close})};
-$('opt').onclick=()=>{if(busy)return;const b=getBest(),recLine=b.t!==null&&b.m!==null?`<p>Bestzeit: ${fmtT(b.t)} · Wenigste Züge: ${b.m}</p>`:'';box(`<h2>Optionen</h2><p>Karten vom Stapel ziehen</p><div class="two"><button id="o1" aria-pressed="${n===1}">Eine (leichter)</button><button id="o3" aria-pressed="${n===3}">Drei (schwerer)</button></div><p>Ein Wechsel startet eine neue Runde.</p><p>Beim Antippen</p><div class="two"><button id="m0" aria-pressed="${!wahl}">Springt von selbst</button><button id="m1" aria-pressed="${wahl}">Ziel selbst antippen</button></div><p>Ziehen geht immer. Karte gedrückt halten zeigt, wohin sie passt.</p><p>Gewonnene Spiele: ${wins}</p>${recLine}<button id="zu">Fertig</button>`,{o1(){if(n===1)return close();n=1;start()},o3(){if(n===3)return close();n=3;start()},m0(){wahl=false;save();close();say(hilfe(),6000)},m1(){wahl=true;save();close();say(hilfe(),6000)},zu:close})};
+$('opt').onclick=()=>{if(busy)return;const r=getTop(),rows=(arr,isT)=>[0,1,2].map(i=>{const x=arr[i];if(!x)return`<li><span class="rk">${i+1}.</span><span class="nil">–</span></li>`;const main=isT?fmtT(x.t):x.m,sub=isT?(x.m!==null?x.m+' Z.':''):(x.t!==null?fmtT(x.t):'');return`<li><span class="rk">${i+1}.</span><strong>${main}</strong>${sub?`<small>${sub}</small>`:''}</li>`}).join('');const topHtml=(r.t.length||r.m.length)?`<div class="two"><div class="top3"><h3>Top 3 Zeit</h3><ol>${rows(r.t,true)}</ol></div><div class="top3"><h3>Top 3 Züge</h3><ol>${rows(r.m,false)}</ol></div></div>`:'<p style="opacity:.75;font-size:15px">Noch keine Top-3-Läufe in diesem Modus.</p>';box(`<h2>Optionen</h2><p>Karten vom Stapel ziehen</p><div class="two"><button id="o1" aria-pressed="${n===1}">Eine (leichter)</button><button id="o3" aria-pressed="${n===3}">Drei (schwerer)</button></div><p>Ein Wechsel startet eine neue Runde.</p><p>Beim Antippen</p><div class="two"><button id="m0" aria-pressed="${!wahl}">Springt von selbst</button><button id="m1" aria-pressed="${wahl}">Ziel selbst antippen</button></div><p>Ziehen geht immer. Karte gedrückt halten zeigt, wohin sie passt.</p><p>Gewonnene Spiele: ${wins}</p>${topHtml}<button id="zu">Fertig</button>`,{o1(){if(n===1)return close();n=1;start()},o3(){if(n===3)return close();n=3;start()},m0(){wahl=false;save();close();say(hilfe(),6000)},m1(){wahl=true;save();close();say(hilfe(),6000)},zu:close})};
 function party(){const r=lastRec||{bt:false,bm:false,pt:null,pm:null,first:false},b=getBest(),hit=r.bt||r.bm;
   const tag=hit?`<div class="rec-tag">★ ${r.first?'Neue Bestmarke!':r.bt&&r.bm?'Neuer Rekord: Zeit &amp; Züge!':r.bt?'Neue Bestzeit!':'Neuer Zug-Rekord!'}</div>`:'';
   const sparks=hit?`<div class="sparks" aria-hidden="true">${[[14,34,16,0],[26,22,12,.15],[38,38,14,.28],[52,18,17,.08],[66,34,13,.22],[78,24,16,.12],[86,40,12,.32],[46,44,11,.36]].map(([x,y,sz,dl])=>`<span style="--x:${x}%;--y:${y}%;--sz:${sz}px;--dl:${dl}s">✦</span>`).join('')}</div>`:'';
@@ -319,7 +330,7 @@ function party(){const r=lastRec||{bt:false,bm:false,pt:null,pm:null,first:false
   const mSub=r.bm?(r.pm!==null?`Neu! (vorher ${r.pm})`:'Erster Rekord'):`Rekord: ${b.m}`;
   box(`${sparks}<div class="fan">${[0,1,2,3].map(s=>`<i class="${s%2?'r':''}" style="background-image:url(img/${s}12.webp);transform:rotate(${s*15-22}deg)">K<svg viewBox="0 0 24 24"><use href="#s${s}"/></svg></i>`).join('')}</div><h2>Geschafft!</h2>${tag}<div class="stats"><div class="stat${r.bt?' hit':''}"><span>Zeit</span><strong>${fmtT(secs)}</strong><em>${tSub}</em></div><div class="stat${r.bm?' hit':''}"><span>Züge</span><strong>${moves}</strong><em>${mSub}</em></div></div><p>${G.p} Punkte · Das ist dein ${wins}. Sieg.</p><button id="ja" class="go">Noch eine Runde</button>`,{ja:()=>start()},hit?'rec':'')}
 function boot(d){if(!d||!d.G){try{d=JSON.parse(localStorage.getItem('solitaer'))}catch{}}
-  size();if(d&&d.G&&d.first){({G,first,hist,moves,wins,n,done,secs=0,today='',won1='',wahl=false}=d);if(d.best&&typeof d.best==='object')best={1:{t:d.best[1]?.t??null,m:d.best[1]?.m??null},3:{t:d.best[3]?.t??null,m:d.best[3]?.m??null}};if(done)return start();render()}else start();
+  size();if(d&&d.G&&d.first){({G,first,hist,moves,wins,n,done,secs=0,today='',won1='',wahl=false}=d);if(d.best&&typeof d.best==='object')best={1:{t:d.best[1]?.t??null,m:d.best[1]?.m??null},3:{t:d.best[3]?.t??null,m:d.best[3]?.m??null}};if(d.top3&&typeof d.top3==='object')top3={1:{t:Array.isArray(d.top3[1]?.t)?d.top3[1].t.slice(0,3):[],m:Array.isArray(d.top3[1]?.m)?d.top3[1].m.slice(0,3):[]},3:{t:Array.isArray(d.top3[3]?.t)?d.top3[3].t.slice(0,3):[],m:Array.isArray(d.top3[3]?.m)?d.top3[3].m.slice(0,3):[]}};for(const k of[1,3]){if(!top3[k].t.length&&best[k].t!==null)top3[k].t.push({t:best[k].t,m:null});if(!top3[k].m.length&&best[k].m!==null)top3[k].m.push({m:best[k].m,t:null})}if(done)return start();render()}else start();
   const ro=new ResizeObserver(()=>{if(!drag){size();render()}});ro.observe(B);if(!moves)say(hilfe(),9000)}
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
